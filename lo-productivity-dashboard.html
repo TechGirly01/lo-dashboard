@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<meta name="apple-mobile-web-app-title" content="LO Dashboard" />
+<meta name="theme-color" content="#000000" />
+<title>LO Production Dashboard</title>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --green: #00cc44;
+    --green-bright: #00ff55;
+    --green-mid: #00aa33;
+    --green-dim: #007722;
+    --green-dark: #005511;
+    --green-deeper: #003a12;
+    --green-faint: #1a3a1a;
+    --green-ghost: #0a1a0a;
+    --red: #ff4422;
+    --red-bg: #1a0000;
+    --red-border: #662200;
+    --black: #000000;
+    --surface: #0a0a0a;
+    --surface2: #050505;
+    --border: #1a3a1a;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-sans: 'Inter', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--black);
+    color: var(--green);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+
+  /* ── SYNC BAR ── */
+  #sync-bar {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 6px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--green-dim);
+    font-family: var(--font-mono);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  #sync-status { display: flex; align-items: center; gap: 6px; }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green-dim); }
+  .sync-dot.live { background: var(--green-bright); animation: pulse 2s infinite; }
+  .sync-dot.error { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  #setup-btn {
+    background: var(--green-deeper);
+    border: 0.5px solid var(--green-mid);
+    border-radius: 5px;
+    color: var(--green);
+    font-size: 11px;
+    font-family: var(--font-mono);
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  #setup-btn:hover { background: #004d18; }
+
+  /* ── LAYOUT ── */
+  .app { padding: 14px 16px 40px; max-width: 680px; margin: 0 auto; }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .header h1 {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: 0.04em;
+  }
+  .header-sub { font-size: 11px; color: var(--green-dark); margin-top: 2px; font-family: var(--font-mono); }
+  .clock-display { text-align: right; }
+  .clock-time { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--green-bright); letter-spacing: 2px; }
+  .clock-date { font-size: 11px; color: var(--green-dim); margin-top: 2px; font-family: var(--font-mono); }
+
+  /* ── STAT CARDS ── */
+  .stat-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .stat-card:hover { border-color: var(--green-mid); }
+  .stat-card:active { opacity: 0.8; }
+  .stat-label {
+    font-size: 10px;
+    color: var(--green-dim);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--green);
+    line-height: 1;
+  }
+  .stat-sub { font-size: 11px; color: var(--green-dark); margin-top: 4px; }
+
+  /* ── PANELS (expandable) ── */
+  .expand-panel {
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+    display: none;
+  }
+  .expand-panel.open { display: block; }
+  .panel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--green); font-family: var(--font-mono); }
+  .close-btn {
+    background: none;
+    border: 0.5px solid var(--border);
+    border-radius: 5px;
+    color: var(--green-dim);
+    font-size: 11px;
+    padding: 3px 8px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+  }
+  .close-btn:hover { border-color: var(--green-mid); color: var(--green); }
+  .tab-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 6px;
+    color: var(--green-dim);
+    font-size: 11px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: background 0.12s;
+  }
+  .tab.active { background: var(--green-deeper); border-color: var(--green-mid); color: var(--green); }
+  .log-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 0.5px solid var(--green-ghost);
+    font-size: 12px;
+    color: var(--green-mid);
+    font-family: var(--font-mono);
+  }
+  .log-row:last-child { border-bottom: none; }
+  .log-amt { color: var(--green); font-weight: 700; }
+  .log-note { color: var(--green-dim); font-size: 11px; }
+  .log-date { color: var(--green-dark); font-size: 10px; }
+  .total-line {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--green);
+    text-align: right;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 0.5px solid var(--border);
+  }
+  .empty-msg { font-size: 12px; color: var(--border); text-align: center; padding: 10px 0; font-family: var(--font-mono); }
+
+  /* ── MAIN PANELS ── */
+  .panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .panel-header {
+    font-size: 11px;
+    color: var(--green-mid);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .status-pill {
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+  .pill-in { background: var(--green-deeper); color: var(--green-bright); border: 0.5px solid var(--green-mid); }
+  .pill-out { background: var(--surface); color: var(--green-dark); border: 0.5px solid var(--border); }
+
+  /* ── TIMER ── */
+  .timer-display {
+    font-family: var(--font-mono);
+    font-size: 42px;
+    font-weight: 700;
+    color: var(--green-bright);
+    text-align: center;
+    letter-spacing: 4px;
+    margin: 8px 0 12px;
+  }
+  .two-btn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-green {
+    background: var(--green-deeper);
+    border: 0.5px solid var(--green-mid);
+    border-radius: 8px;
+    color: var(--green);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: background 0.12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .btn-green:hover { background: #004d18; }
+  .btn-green:disabled { opacity: 0.3; cursor: default; }
+  .btn-green:active:not(:disabled) { opacity: 0.8; }
+  .btn-red {
+    background: var(--red-bg);
+    border: 0.5px solid var(--red-border);
+    border-radius: 8px;
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: background 0.12s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .btn-red:hover { background: #2a0000; }
+  .btn-red:disabled { opacity: 0.3; cursor: default; }
+  .btn-red:active:not(:disabled) { opacity: 0.8; }
+  .session-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--green-mid);
+    padding: 4px 0;
+    border-bottom: 0.5px solid var(--green-ghost);
+    font-family: var(--font-mono);
+  }
+  .session-item:last-child { border-bottom: none; }
+  .reset-link {
+    font-size: 11px;
+    color: var(--green-dark);
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+    font-family: var(--font-mono);
+    margin-top: 8px;
+    float: right;
+  }
+  .reset-link:hover { color: var(--green-mid); }
+
+  /* ── CALL COUNTER ── */
+  .call-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 10px;
+  }
+  .btn-circle {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 0.5px solid var(--green-mid);
+    background: var(--green-deeper);
+    color: var(--green);
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.12s;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .btn-circle:hover { background: #004d18; }
+  .btn-circle:active { transform: scale(0.92); }
+  .call-big {
+    font-family: var(--font-mono);
+    font-size: 52px;
+    font-weight: 700;
+    color: var(--green-bright);
+    text-align: center;
+    line-height: 1;
+    flex: 1;
+  }
+  .prog-bg { height: 6px; background: var(--green-ghost); border-radius: 3px; margin: 4px 0; }
+  .prog-fill { height: 6px; background: var(--green); border-radius: 3px; transition: width 0.3s; }
+  .prog-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--green-dim);
+    font-family: var(--font-mono);
+    margin-bottom: 4px;
+  }
+  .challenge-label { color: var(--green); font-weight: 700; }
+
+  /* ── GCI ── */
+  .inp {
+    background: var(--surface2);
+    border: 0.5px solid var(--green-faint);
+    border-radius: 7px;
+    color: var(--green);
+    font-size: 13px;
+    padding: 9px 11px;
+    width: 100%;
+    outline: none;
+    font-family: var(--font-mono);
+    transition: border-color 0.12s;
+  }
+  .inp:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(0,204,68,0.08); }
+  .inp::placeholder { color: var(--green-faint); }
+  .prefix-wrap { position: relative; }
+  .prefix-sym { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); color: var(--green-dim); font-size: 13px; pointer-events: none; font-family: var(--font-mono); }
+  .inp.prefixed { padding-left: 19px; }
+  .add-btn {
+    background: var(--green-deeper);
+    border: 0.5px solid var(--green-mid);
+    border-radius: 7px;
+    color: var(--green);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 18px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    transition: background 0.12s;
+  }
+  .add-btn:hover { background: #004d18; }
+  .gci-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 0.5px solid var(--green-ghost);
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+  .gci-entry:last-child { border-bottom: none; }
+  .gci-amt { color: var(--green); font-weight: 700; }
+  .gci-note { color: var(--green-dim); }
+  .gci-date { color: var(--green-dark); font-size: 10px; }
+  .del-btn { background: none; border: none; color: var(--green-faint); cursor: pointer; font-size: 14px; padding: 2px 4px; line-height: 1; }
+  .del-btn:hover { color: var(--red); }
+
+  /* ── SETUP MODAL ── */
+  .modal-wrap {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-wrap.hidden { display: none; }
+  .modal-box {
+    background: var(--surface);
+    border: 0.5px solid var(--green-mid);
+    border-radius: 14px;
+    padding: 24px;
+    max-width: 460px;
+    width: 100%;
+  }
+  .modal-box h2 { font-family: var(--font-mono); font-size: 16px; color: var(--green); margin-bottom: 6px; }
+  .modal-box p { font-size: 13px; color: var(--green-dim); line-height: 1.6; margin-bottom: 14px; font-family: var(--font-sans); }
+  .modal-box ol { font-size: 13px; color: var(--green-dim); line-height: 2; padding-left: 18px; margin-bottom: 16px; font-family: var(--font-sans); }
+  .modal-box ol li { margin-bottom: 2px; }
+  .modal-box a { color: var(--green); }
+  .modal-inp { margin-bottom: 10px; }
+  .modal-inp label { font-size: 11px; color: var(--green-dim); font-family: var(--font-mono); display: block; margin-bottom: 4px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .modal-box .inp { font-size: 12px; }
+  .modal-btns { display: flex; gap: 8px; margin-top: 4px; }
+  .modal-btns .btn-green { flex: 1; }
+  .modal-btns .skip-btn {
+    background: none;
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    color: var(--green-dark);
+    font-size: 13px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+  }
+  .modal-btns .skip-btn:hover { border-color: var(--green-faint); color: var(--green-dim); }
+  .modal-note { font-size: 11px; color: var(--green-dark); font-family: var(--font-mono); margin-top: 10px; line-height: 1.5; }
+
+  /* ── EXPORT/IMPORT ── */
+  .data-row { display: flex; gap: 8px; margin-top: 10px; }
+  .data-btn {
+    flex: 1;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 7px;
+    color: var(--green-dim);
+    font-size: 11px;
+    padding: 7px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s;
+  }
+  .data-btn:hover { border-color: var(--green-mid); color: var(--green); }
+
+  /* ── MOBILE TWEAKS ── */
+  @media (max-width: 480px) {
+    .app { padding: 12px 12px 60px; }
+    .stat-cards { grid-template-columns: 1fr 1fr; }
+    .stat-cards .stat-card:last-child { grid-column: span 2; }
+    .timer-display { font-size: 34px; }
+    .call-big { font-size: 44px; }
+    .stat-value { font-size: 20px; }
+    .clock-time { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SYNC BAR -->
+<div id="sync-bar">
+  <div id="sync-status">
+    <div class="sync-dot" id="sync-dot"></div>
+    <span id="sync-text">Local only — tap Setup to enable sync</span>
+  </div>
+  <button id="setup-btn" onclick="openSetup()">⚙ Sync Setup</button>
+</div>
+
+<!-- SETUP MODAL -->
+<div class="modal-wrap hidden" id="setup-modal">
+  <div class="modal-box">
+    <h2>☁ Cloud Sync Setup</h2>
+    <p>Connect to Firebase to sync your data across your Mac and iPhone in real time. It takes about 2 minutes and it's free.</p>
+    <ol>
+      <li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a></li>
+      <li>Click <strong>Add project</strong> → name it "LO Dashboard" → Continue</li>
+      <li>Disable Google Analytics (optional) → <strong>Create project</strong></li>
+      <li>Click <strong>Firestore Database</strong> in the left menu → <strong>Create database</strong></li>
+      <li>Choose <strong>Start in test mode</strong> → Next → Enable</li>
+      <li>Click the ⚙ gear icon → <strong>Project settings</strong></li>
+      <li>Scroll to "Your apps" → click the <strong>&lt;/&gt;</strong> Web icon → Register app</li>
+      <li>Copy the values below from the <code>firebaseConfig</code> object shown</li>
+    </ol>
+    <div class="modal-inp"><label>API Key</label><input class="inp" id="cfg-apikey" placeholder="AIzaSy..." /></div>
+    <div class="modal-inp"><label>Project ID</label><input class="inp" id="cfg-projectid" placeholder="lo-dashboard-xxxxx" /></div>
+    <div class="modal-inp"><label>App ID</label><input class="inp" id="cfg-appid" placeholder="1:123456:web:abcdef" /></div>
+    <div class="modal-inp"><label>Your sync ID (pick any short unique name — no spaces)</label><input class="inp" id="cfg-userid" placeholder="e.g. jane_mortgage" /></div>
+    <div class="modal-btns">
+      <button class="btn-green" onclick="saveFirebaseConfig()">▶ Connect &amp; Sync</button>
+      <button class="skip-btn" onclick="closeSetup()">Skip for now</button>
+    </div>
+    <div class="modal-note">Your data is stored only in your own Firebase project. Nothing is shared with anyone.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app">
+
+  <div class="header">
+    <div>
+      <h1>▌LO Dashboard</h1>
+      <div class="header-sub" id="today-date"></div>
+    </div>
+    <div class="clock-display">
+      <div class="clock-time" id="live-clock">--:--</div>
+      <div class="clock-date" id="live-ampm"></div>
+    </div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stat-cards">
+    <div class="stat-card" onclick="togglePanel('hours-panel')">
+      <div class="stat-label">⏱ Today's hours</div>
+      <div class="stat-value" id="stat-today">0:00</div>
+      <div class="stat-sub">Tap to view history ↓</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">📞 Calls today</div>
+      <div class="stat-value" id="stat-calls-today">0</div>
+      <div class="stat-sub" id="stat-challenge-sub">0 / 1,000 challenge</div>
+    </div>
+    <div class="stat-card" onclick="togglePanel('gci-panel')">
+      <div class="stat-label">💵 Total GCI</div>
+      <div class="stat-value" id="stat-gci-total" style="font-size:20px;">$0</div>
+      <div class="stat-sub">Tap to view breakdown ↓</div>
+    </div>
+  </div>
+
+  <!-- HOURS EXPAND -->
+  <div class="expand-panel" id="hours-panel">
+    <div class="panel-top">
+      <span class="panel-title">Hours History</span>
+      <button class="close-btn" onclick="togglePanel('hours-panel')">✕ Close</button>
+    </div>
+    <div class="tab-row">
+      <button class="tab active" onclick="setHTab('today',this)">Today</button>
+      <button class="tab" onclick="setHTab('week',this)">This week</button>
+      <button class="tab" onclick="setHTab('all',this)">All time</button>
+    </div>
+    <div id="hours-log"></div>
+  </div>
+
+  <!-- GCI EXPAND -->
+  <div class="expand-panel" id="gci-panel">
+    <div class="panel-top">
+      <span class="panel-title">GCI Breakdown</span>
+      <button class="close-btn" onclick="togglePanel('gci-panel')">✕ Close</button>
+    </div>
+    <div class="tab-row">
+      <button class="tab active" onclick="setGTab('month',this)">By month</button>
+      <button class="tab" onclick="setGTab('week',this)">By week</button>
+      <button class="tab" onclick="setGTab('transaction',this)">By transaction</button>
+    </div>
+    <div id="gci-breakdown-log"></div>
+  </div>
+
+  <!-- TIME TRACKER -->
+  <div class="panel">
+    <div class="panel-header">
+      Time Tracker
+      <span class="status-pill pill-out" id="clock-status">Clocked out</span>
+    </div>
+    <div class="timer-display" id="timer-display">0:00:00</div>
+    <div class="two-btn">
+      <button class="btn-green" id="btn-in" onclick="clockIn()">▶ Clock in</button>
+      <button class="btn-red" id="btn-out" onclick="clockOut()" disabled>⏸ Clock out</button>
+    </div>
+    <div id="session-log" style="margin-top:10px;"></div>
+    <button class="reset-link" onclick="resetDay()">Reset today</button>
+    <div style="clear:both;"></div>
+  </div>
+
+  <!-- CALL COUNTER -->
+  <div class="panel">
+    <div class="panel-header">Call Counter</div>
+    <div class="call-row">
+      <button class="btn-circle" onclick="removeCall()" aria-label="Remove call">−</button>
+      <div class="call-big" id="call-count">0</div>
+      <button class="btn-circle" onclick="addCall()" aria-label="Log call">+</button>
+    </div>
+    <div class="prog-bg"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    <div class="prog-labels">
+      <span id="prog-pct">0%</span>
+      <span class="challenge-label">1,000 Calls Challenge</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+      <span class="stat-sub" id="calls-remaining">1,000 to go</span>
+      <button class="reset-link" style="margin-top:0;" onclick="resetCalls()">Reset today</button>
+    </div>
+  </div>
+
+  <!-- GCI TRACKER -->
+  <div class="panel">
+    <div class="panel-header">GCI Tracker</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <div class="prefix-wrap" style="flex:1;"><span class="prefix-sym">$</span><input class="inp prefixed" id="gci-amount" type="number" min="0" step="100" placeholder="Commission amount" /></div>
+      <button class="add-btn" onclick="addGCI()">Add</button>
+    </div>
+    <input class="inp" id="gci-note" type="text" placeholder="Note (e.g. 123 Main St — purchase)" style="margin-bottom:10px;" />
+    <div id="gci-log"></div>
+  </div>
+
+  <!-- EXPORT / IMPORT -->
+  <div class="panel">
+    <div class="panel-header">Data Backup</div>
+    <div class="data-row">
+      <button class="data-btn" onclick="exportData()">⬇ Export backup (.json)</button>
+      <label class="data-btn" style="cursor:pointer;">
+        ⬆ Import backup
+        <input type="file" accept=".json" onchange="importData(event)" style="display:none;" />
+      </label>
+    </div>
+  </div>
+
+</div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+<script>
+// ── STATE ──
+let clockedIn = false, sessionStart = null, todaySeconds = 0, timerInterval = null;
+let calls = 0, challengeCalls = 0;
+let gciEntries = [];
+let sessions = [];
+let hTab = 'today', gTab = 'month';
+let db = null, syncUserId = null, syncUnsubscribe = null;
+
+// ── LOCAL STORAGE ──
+function saveLocal() {
+  try {
+    localStorage.setItem('lo_v3', JSON.stringify({
+      todaySeconds, calls, challengeCalls, gciEntries, sessions,
+      savedDate: new Date().toDateString()
+    }));
+  } catch(e) {}
+}
+
+function loadLocal() {
+  try {
+    const d = JSON.parse(localStorage.getItem('lo_v3') || '{}');
+    if (d.savedDate === new Date().toDateString()) {
+      todaySeconds = d.todaySeconds || 0;
+      calls = d.calls || 0;
+      sessions = d.sessions || [];
+    }
+    challengeCalls = d.challengeCalls || 0;
+    gciEntries = d.gciEntries || [];
+  } catch(e) {}
+}
+
+// ── FIREBASE ──
+function loadFirebaseConfig() {
+  try { return JSON.parse(localStorage.getItem('lo_firebase') || 'null'); } catch(e) { return null; }
+}
+
+function initFirebase(cfg) {
+  try {
+    if (!firebase.apps.length) {
+      firebase.initializeApp({
+        apiKey: cfg.apiKey,
+        authDomain: cfg.projectId + '.firebaseapp.com',
+        projectId: cfg.projectId,
+        appId: cfg.appId
+      });
+    }
+    db = firebase.firestore();
+    syncUserId = cfg.userId;
+    setSyncStatus('connecting', 'Connecting...');
+    startSync();
+  } catch(e) {
+    setSyncStatus('error', 'Sync error — check config');
+  }
+}
+
+function startSync() {
+  if (!db || !syncUserId) return;
+  if (syncUnsubscribe) syncUnsubscribe();
+  syncUnsubscribe = db.collection('dashboards').doc(syncUserId)
+    .onSnapshot(snap => {
+      if (snap.exists) {
+        const remote = snap.data();
+        const localDate = new Date().toDateString();
+        if (remote.savedDate === localDate) {
+          todaySeconds = remote.todaySeconds || todaySeconds;
+          calls = remote.calls || calls;
+          sessions = remote.sessions || sessions;
+        }
+        challengeCalls = remote.challengeCalls || challengeCalls;
+        gciEntries = remote.gciEntries || gciEntries;
+        renderAll();
+      }
+      setSyncStatus('live', 'Synced live across devices');
+    }, err => {
+      setSyncStatus('error', 'Sync error — check connection');
+    });
+}
+
+function pushToCloud() {
+  if (!db || !syncUserId) { saveLocal(); return; }
+  saveLocal();
+  db.collection('dashboards').doc(syncUserId).set({
+    todaySeconds, calls, challengeCalls, gciEntries, sessions,
+    savedDate: new Date().toDateString(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(() => setSyncStatus('error', 'Could not save — check connection'));
+}
+
+function setSyncStatus(state, msg) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-text');
+  dot.className = 'sync-dot' + (state === 'live' ? ' live' : state === 'error' ? ' error' : '');
+  txt.textContent = msg;
+}
+
+// ── SETUP MODAL ──
+function openSetup() {
+  const cfg = loadFirebaseConfig();
+  if (cfg) {
+    document.getElementById('cfg-apikey').value = cfg.apiKey || '';
+    document.getElementById('cfg-projectid').value = cfg.projectId || '';
+    document.getElementById('cfg-appid').value = cfg.appId || '';
+    document.getElementById('cfg-userid').value = cfg.userId || '';
+  }
+  document.getElementById('setup-modal').classList.remove('hidden');
+}
+function closeSetup() { document.getElementById('setup-modal').classList.add('hidden'); }
+
+function saveFirebaseConfig() {
+  const cfg = {
+    apiKey: document.getElementById('cfg-apikey').value.trim(),
+    projectId: document.getElementById('cfg-projectid').value.trim(),
+    appId: document.getElementById('cfg-appid').value.trim(),
+    userId: document.getElementById('cfg-userid').value.trim().replace(/\s+/g,'_')
+  };
+  if (!cfg.apiKey || !cfg.projectId || !cfg.appId || !cfg.userId) {
+    alert('Please fill in all fields.'); return;
+  }
+  localStorage.setItem('lo_firebase', JSON.stringify(cfg));
+  closeSetup();
+  initFirebase(cfg);
+}
+
+// ── CLOCK ──
+function updateClock() {
+  const n = new Date();
+  document.getElementById('live-clock').textContent = n.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  document.getElementById('live-ampm').textContent = n.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}).split(' ')[1] || '';
+  document.getElementById('today-date').textContent = n.toLocaleDateString([], {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+}
+
+// ── TIMER ──
+function fmtSec(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sc = s%60;
+  return h + ':' + String(m).padStart(2,'0') + ':' + String(sc).padStart(2,'0');
+}
+function fmtHM(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return h > 0 ? h+'h '+m+'m' : m+'m';
+}
+function fmtMoney(n) { return '$' + Math.round(n).toLocaleString(); }
+function getWeekKey(d) {
+  const dt = new Date(d); dt.setHours(0,0,0,0); dt.setDate(dt.getDate()-dt.getDay());
+  return dt.toLocaleDateString([], {month:'short', day:'numeric'});
+}
+
+function tick() {
+  if (!clockedIn || !sessionStart) return;
+  const el = Math.floor((Date.now()-sessionStart)/1000);
+  document.getElementById('timer-display').textContent = fmtSec(el);
+  document.getElementById('stat-today').textContent = fmtHM(todaySeconds + el);
+}
+
+function clockIn() {
+  if (clockedIn) return;
+  clockedIn = true; sessionStart = Date.now();
+  document.getElementById('btn-in').disabled = true;
+  document.getElementById('btn-out').disabled = false;
+  document.getElementById('clock-status').textContent = 'Clocked in';
+  document.getElementById('clock-status').className = 'status-pill pill-in';
+  timerInterval = setInterval(tick, 1000);
+}
+
+function clockOut() {
+  if (!clockedIn) return;
+  const elapsed = Math.floor((Date.now()-sessionStart)/1000);
+  todaySeconds += elapsed;
+  const now = new Date();
+  sessions.unshift({
+    date: now.toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}),
+    weekDay: now.toLocaleDateString([], {weekday:'long'}),
+    week: getWeekKey(now),
+    duration: elapsed,
+    endTime: now.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+  });
+  clockedIn = false; sessionStart = null;
+  clearInterval(timerInterval);
+  document.getElementById('btn-in').disabled = false;
+  document.getElementById('btn-out').disabled = true;
+  document.getElementById('clock-status').textContent = 'Clocked out';
+  document.getElementById('clock-status').className = 'status-pill pill-out';
+  document.getElementById('timer-display').textContent = '0:00:00';
+  document.getElementById('stat-today').textContent = fmtHM(todaySeconds);
+  renderSessionLog(); renderHours(); pushToCloud();
+}
+
+function renderSessionLog() {
+  const today = new Date().toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
+  const s = sessions.filter(x => x.date === today);
+  const el = document.getElementById('session-log');
+  el.innerHTML = s.map(x =>
+    `<div class="session-item"><span>Session ended ${x.endTime}</span><span style="color:var(--green);">${fmtHM(x.duration)}</span></div>`
+  ).join('');
+}
+
+function resetDay() {
+  if (clockedIn) clockOut();
+  const today = new Date().toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
+  todaySeconds = 0;
+  sessions = sessions.filter(s => s.date !== today);
+  document.getElementById('stat-today').textContent = '0:00';
+  document.getElementById('timer-display').textContent = '0:00:00';
+  renderSessionLog(); renderHours(); pushToCloud();
+}
+
+// ── HOURS PANEL ──
+function setHTab(tab, el) {
+  hTab = tab;
+  document.querySelectorAll('#hours-panel .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active'); renderHours();
+}
+
+function renderHours() {
+  const el = document.getElementById('hours-log'); if (!el) return;
+  const today = new Date().toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'});
+  const thisWeek = getWeekKey(new Date());
+  let html = '', total = 0;
+  if (hTab === 'today') {
+    const s = sessions.filter(x => x.date === today);
+    if (clockedIn) {
+      const live = Math.floor((Date.now()-sessionStart)/1000);
+      html += `<div class="log-row"><span>Current session (live)</span><span style="color:var(--green-bright);">${fmtSec(live)}</span></div>`;
+      total += live;
+    }
+    s.forEach(x => { total += x.duration; html += `<div class="log-row"><span>Ended ${x.endTime}</span><span class="log-amt">${fmtHM(x.duration)}</span></div>`; });
+    if (!s.length && !clockedIn) html = '<div class="empty-msg">No sessions today</div>';
+  } else if (hTab === 'week') {
+    const s = sessions.filter(x => x.week === thisWeek);
+    const byDay = {};
+    s.forEach(x => { if (!byDay[x.date]) byDay[x.date] = {day:x.weekDay, secs:0}; byDay[x.date].secs += x.duration; total += x.duration; });
+    Object.entries(byDay).forEach(([date, info]) => { html += `<div class="log-row"><span>${info.day}, ${date}</span><span class="log-amt">${fmtHM(info.secs)}</span></div>`; });
+    if (!Object.keys(byDay).length) html = '<div class="empty-msg">No sessions this week</div>';
+  } else {
+    const byDay = {};
+    sessions.forEach(s => { if (!byDay[s.date]) byDay[s.date] = 0; byDay[s.date] += s.duration; total += s.duration; });
+    Object.entries(byDay).forEach(([date, secs]) => { html += `<div class="log-row"><span>${date}</span><span class="log-amt">${fmtHM(secs)}</span></div>`; });
+    if (!sessions.length) html = '<div class="empty-msg">No sessions logged yet</div>';
+  }
+  el.innerHTML = html + (total > 0 ? `<div class="total-line">Total: ${fmtHM(total)}</div>` : '');
+}
+
+// ── CALLS ──
+function addCall() { calls++; challengeCalls++; renderCalls(); pushToCloud(); }
+function removeCall() { if (calls <= 0) return; calls--; challengeCalls = Math.max(0,challengeCalls-1); renderCalls(); pushToCloud(); }
+function resetCalls() { calls = 0; renderCalls(); pushToCloud(); }
+function renderCalls() {
+  document.getElementById('call-count').textContent = calls.toLocaleString();
+  document.getElementById('stat-calls-today').textContent = calls.toLocaleString();
+  const pct = Math.min(100, Math.round((challengeCalls/1000)*100));
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = pct + '%';
+  document.getElementById('stat-challenge-sub').textContent = challengeCalls.toLocaleString() + ' / 1,000 challenge';
+  const rem = Math.max(0, 1000-challengeCalls);
+  document.getElementById('calls-remaining').textContent = rem > 0 ? rem.toLocaleString() + ' to go' : 'Challenge complete!';
+}
+
+// ── GCI ──
+function addGCI() {
+  const amt = parseFloat(document.getElementById('gci-amount').value);
+  const note = document.getElementById('gci-note').value.trim();
+  if (!amt || isNaN(amt) || amt <= 0) return;
+  const now = new Date();
+  gciEntries.unshift({
+    amt, note,
+    date: now.toLocaleDateString([], {month:'short', day:'numeric', year:'numeric'}),
+    month: now.toLocaleDateString([], {month:'long', year:'numeric'}),
+    week: 'Week of ' + getWeekKey(now),
+    monthKey: now.getMonth()+'-'+now.getFullYear(),
+    weekKey: getWeekKey(now)
+  });
+  document.getElementById('gci-amount').value = '';
+  document.getElementById('gci-note').value = '';
+  renderGCI(); pushToCloud();
+}
+
+function delGCI(i) { gciEntries.splice(i,1); renderGCI(); pushToCloud(); }
+
+function renderGCI() {
+  const ytd = gciEntries.reduce((a,e) => a+e.amt, 0);
+  document.getElementById('stat-gci-total').textContent = fmtMoney(ytd);
+  const log = document.getElementById('gci-log');
+  if (!gciEntries.length) { log.innerHTML = '<div class="empty-msg">No commissions logged yet</div>'; renderGCIBreakdown(); return; }
+  log.innerHTML = gciEntries.map((e,i) => `
+    <div class="gci-entry">
+      <div>
+        <span class="gci-amt">${fmtMoney(e.amt)}</span>${e.note ? `<span class="gci-note"> — ${e.note}</span>` : ''}
+        <div class="gci-date">${e.date}</div>
+      </div>
+      <button class="del-btn" onclick="delGCI(${i})" aria-label="Remove">✕</button>
+    </div>`).join('');
+  renderGCIBreakdown();
+}
+
+// ── GCI BREAKDOWN ──
+function setGTab(tab, el) {
+  gTab = tab;
+  document.querySelectorAll('#gci-panel .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active'); renderGCIBreakdown();
+}
+
+function renderGCIBreakdown() {
+  const el = document.getElementById('gci-breakdown-log'); if (!el) return;
+  let html = '';
+  if (gTab === 'transaction') {
+    if (!gciEntries.length) { html = '<div class="empty-msg">No commissions yet</div>'; }
+    else {
+      gciEntries.forEach((e,i) => { html += `<div class="log-row"><div><span class="log-amt">${fmtMoney(e.amt)}</span>${e.note?`<span class="log-note"> — ${e.note}</span>`:''}<div class="log-date">${e.date}</div></div><button class="del-btn" onclick="delGCI(${i})">✕</button></div>`; });
+      html += `<div class="total-line">Total: ${fmtMoney(gciEntries.reduce((a,e)=>a+e.amt,0))}</div>`;
+    }
+  } else if (gTab === 'month') {
+    const byM = {};
+    gciEntries.forEach(e => { if (!byM[e.month]) byM[e.month] = {total:0,count:0}; byM[e.month].total+=e.amt; byM[e.month].count++; });
+    if (!Object.keys(byM).length) { html = '<div class="empty-msg">No commissions yet</div>'; }
+    else {
+      Object.entries(byM).forEach(([m,info]) => { html += `<div class="log-row"><span>${m} <span class="log-note">(${info.count} transaction${info.count!==1?'s':''})</span></span><span class="log-amt">${fmtMoney(info.total)}</span></div>`; });
+      html += `<div class="total-line">YTD: ${fmtMoney(gciEntries.reduce((a,e)=>a+e.amt,0))}</div>`;
+    }
+  } else {
+    const byW = {};
+    gciEntries.forEach(e => { if (!byW[e.week]) byW[e.week] = {total:0,count:0}; byW[e.week].total+=e.amt; byW[e.week].count++; });
+    if (!Object.keys(byW).length) { html = '<div class="empty-msg">No commissions yet</div>'; }
+    else { Object.entries(byW).forEach(([w,info]) => { html += `<div class="log-row"><span>${w} <span class="log-note">(${info.count} transaction${info.count!==1?'s':''})</span></span><span class="log-amt">${fmtMoney(info.total)}</span></div>`; }); }
+  }
+  el.innerHTML = html;
+}
+
+// ── PANELS ──
+function togglePanel(id) {
+  const p = document.getElementById(id);
+  const isOpen = p.classList.contains('open');
+  document.querySelectorAll('.expand-panel').forEach(x => x.classList.remove('open'));
+  if (!isOpen) { p.classList.add('open'); if (id==='hours-panel') renderHours(); if (id==='gci-panel') renderGCIBreakdown(); }
+}
+
+// ── EXPORT / IMPORT ──
+function exportData() {
+  const data = { todaySeconds, calls, challengeCalls, gciEntries, sessions, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'lo-dashboard-backup-' + new Date().toLocaleDateString().replace(/\//g,'-') + '.json';
+  a.click();
+}
+
+function importData(evt) {
+  const file = evt.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const d = JSON.parse(e.target.result);
+      if (confirm('Import this backup? Your current data will be replaced.')) {
+        todaySeconds = d.todaySeconds || 0;
+        calls = d.calls || 0;
+        challengeCalls = d.challengeCalls || 0;
+        gciEntries = d.gciEntries || [];
+        sessions = d.sessions || [];
+        renderAll(); pushToCloud();
+      }
+    } catch(err) { alert('Could not read file. Make sure it is a valid backup.'); }
+  };
+  reader.readAsText(file);
+}
+
+function renderAll() { renderCalls(); renderGCI(); renderSessionLog(); renderHours(); renderGCIBreakdown(); document.getElementById('stat-today').textContent = fmtHM(todaySeconds) || '0:00'; }
+
+// ── INPUT LISTENERS ──
+document.getElementById('gci-amount').addEventListener('keydown', e => { if (e.key==='Enter') addGCI(); });
+document.getElementById('gci-note').addEventListener('keydown', e => { if (e.key==='Enter') addGCI(); });
+
+// ── INIT ──
+loadLocal();
+const fbCfg = loadFirebaseConfig();
+if (fbCfg) { initFirebase(fbCfg); } else { setSyncStatus('off', 'Local only — tap Sync Setup to enable'); }
+setInterval(updateClock, 1000);
+updateClock(); renderAll();
+</script>
+</body>
+</html>
